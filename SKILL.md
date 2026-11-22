@@ -185,6 +185,9 @@ attributing by board order. If you keep a roster of correct name spellings,
 check it before writing names.
 
 **Who said it — rules that catch the common mistakes:**
+- Distrust the timeline when it flips speaker every few seconds, mid-sentence, with near-equal counts
+  (a two-person call with both sharing came out 376/376). Attribute from content instead, and say so in
+  the about callout.
 - A name at the start of a turn ("Dana, Yossi?") is usually who is being
   *addressed*, not who speaks. Take the speaker from the timeline/green tile.
 - First-person statements ("I'm on vacation Sunday–Monday", "I'll send it",

@@ -6,6 +6,7 @@
   r2r list   <event-url>           # every session on a Corrivium/AWS event site
   r2r asr    <work> [--lang he]
   r2r slides <work> [--thresh .12] [--flat .18] [--per 30]
+  r2r check  <content.json>         # review checklist, the measurable half (exit 1 on FAIL)
   r2r render <work> --content c.json [--name review] [--timestamps] [--index INDEX.md]
   r2r all    <url> <work> [--lang he]   # fetch + asr + slides (stops for writing)
 """
@@ -43,6 +44,8 @@ def main():
     r.add_argument("--content", required=True); r.add_argument("--name", default="review")
     r.add_argument("--timestamps", action="store_true"); r.add_argument("--index")
 
+    c = sub.add_parser("check"); c.add_argument("content")
+
     al = sub.add_parser("all"); al.add_argument("src"); al.add_argument("work")
     al.add_argument("--lang"); al.add_argument("--client")
     al.add_argument("--flat", default="0.0")
@@ -63,7 +66,11 @@ def main():
     elif o.cmd == "slides":
         run("slides.py", os.path.join(work, "rec.mp4"), os.path.join(work, "frames"),
             "--thresh", o.thresh, "--flat", o.flat, "--hamming", o.hamming, "--per", o.per)
+    elif o.cmd == "check":
+        sys.exit(subprocess.run([PY_ENV, os.path.join(LIB, "check.py"), o.content]).returncode)
     elif o.cmd == "render":
+        subprocess.run([PY_ENV, os.path.join(LIB, "check.py"), o.content,
+                        "--frames", os.path.join(work, "frames", "kept"), "--frames", work])
         run("render.py", o.content, os.path.join(work, "out"), "--name", o.name,
             "--slides", os.path.join(work, "frames", "kept"),
             *(["--timestamps"] if o.timestamps else []),

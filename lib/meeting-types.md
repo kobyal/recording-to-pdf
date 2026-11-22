@@ -61,6 +61,9 @@ The default structure in SKILL.md "Writing content.json": about, executive summa
 demo, takeaways, glossary. No `meeting` object.
 
 ## Review checklist (run every time, before render)
+First `r2r check content.json` (render also runs it): fix every FAIL, and look at every WARN and either fix
+it or know why it's fine. It covers the measurable rules below (tasks once, names, IDs/emails/phones, empty
+table headers, literal `**`, numbering, missing images, round-row length, type stated). Then read for the rest.
 - **Fit**: does the structure match what happened? A round written as a story, or a working session squeezed
   into a table, means the wrong type.
 - **Once only**: each task appears in one place (the tasks table); summary bullets don't repeat table rows
