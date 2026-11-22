@@ -98,7 +98,9 @@ timestamp before it goes in.
 
 ## Writing content.json
 
-See `lib/schema.md`. Structure that works:
+See `lib/schema.md`. **Meetings: first pick the meeting type in `lib/meeting-types.md`** (round, requests
+sync, topic status, working session, decision meeting, or a custom layout), write with its structure, and run its
+**review checklist** before every render. The structure below is the talk/lecture type. Structure that works:
 
 1. About + how to read + a source-accuracy disclaimer (`callout`)
 2. Executive summary — bullets with a bold claim, then the evidence

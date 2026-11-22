@@ -72,6 +72,10 @@ def meeting_blocks(spec):
              "מסמך פנימי – לא להפצה מחוץ למשתתפים." if spec.get("lang", "he") == "he"
              else "Internal document – do not distribute outside the participants.")}]
     tail = []
+    # The body has its own tasks section (lib/meeting-types.md): don't repeat tasks or decisions.
+    if any(b.get("kind") == "h1" and re.search(r"משימות|Tasks|Action items", b.get("text", ""))
+           for b in spec.get("blocks", [])):
+        return head, tail
     if m.get("decisions"):
         tail += [{"kind": "h1", "text": L["decisions"]},
                  {"kind": "bullets", "bold_lead": False, "items": m["decisions"]}]
