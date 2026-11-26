@@ -280,6 +280,8 @@ class Doc:
                 self._style_run(par.add_run(str(val)), 9.5)
         if widths:
             for i, w in enumerate(widths):
+                # LibreOffice lays out from the grid, not the cell widths
+                t.columns[i].width = Inches(w)
                 for row in t.rows:
                     row.cells[i].width = Inches(w)
         self._p('', size=6, space_after=4)
