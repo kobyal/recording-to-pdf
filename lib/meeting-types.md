@@ -56,6 +56,33 @@ A timeline matters here: keep the order of attempts.
 5. Tasks; open questions. For a long kickoff with demos, give each presenter and demo its own section
    (see "Long meetings" in SKILL.md).
 
+## 4b. Technical deep-dive (a technical talk or demo: an evaluation system, an architecture walk-through, a new tool)
+For readers who were not there and want to use it: the value is the technical content, not who said what.
+Understand it before writing: read the whole transcript and every slide, and reconstruct the system as a whole
+(what it does, its parts, how data flows, why it was built this way).
+1. Executive summary: what the system or method is, the problem it solves, where it stands, 4–6 bullets.
+2. Problem and goal: why it is needed, what failed before, what "good" means here.
+3. Architecture: components and data flow, with the presenter's diagram or one built from what was said
+   (a built diagram says so). Name the real technologies, models, libraries and versions mentioned.
+4. How it works: one section per mechanism or stage, in pipeline order, with its slide or screen. Concrete
+   details: parameters, prompts, metrics and their definitions, thresholds, sizes, numbers, as said or shown.
+5. Results and metrics: what was measured, how, the numbers, what they mean; keep the presenter's caveats.
+6. Decisions and trade-offs: what was chosen over what and why.
+7. Questions and answers: the audience's questions with the answers, condensed.
+8. Relevance to us: only what was actually said about using it here (integration, owners, next steps);
+   no invented recommendations.
+9. Glossary for every technical term a non-specialist colleague would stop at.
+10. Tasks and open questions, only if any were raised.
+Explain terms where they first appear. Technical accuracy beats brevity: a long, exact document is right here.
+
+**Internal vs external.** An internal deep-dive is read by the presenter's own colleagues and managers:
+- No "what didn't work" / failures section, and no wording that grades the work or the presenter. Limitations
+  appear only as the presenter stated them, inside the section they belong to, in neutral words.
+- Section 8, tasks and open questions are in; questions carry the asker's name. Internal names stay, and the
+  document is not published outside the organisation.
+An external technical talk keeps a "Lessons and pitfalls" section (the speaker's own), drops section 8 unless the
+talk addressed it, and writes questions without names.
+
 ## 5. Talk / lecture / webinar (public)
 The default structure in SKILL.md "Writing content.json": about, executive summary, sections with their slides,
 demo, takeaways, glossary. No `meeting` object.
@@ -80,3 +107,6 @@ table headers, literal `**`, numbering, missing images, round-row length, type s
 - **Pictures**: one per topic where a screen was shared; cropped so no address bar with tokens, email
   addresses, chat popups or real people's lists show; captions describe, not repeat the heading.
 - **Length**: in proportion to the meeting; nothing padded, nothing important dropped.
+- **No recording remarks**: nothing in the document says how or where it was recorded (which machine, app or
+  recorder) or comments on who did or didn't attend. Recording quality may be mentioned when it affected the
+  content ("the audio dropped for 5 minutes").
