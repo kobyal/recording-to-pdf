@@ -186,6 +186,8 @@ def build(spec, outdir, name="review", slides_dir=None, timestamps=None):
                 d.image(p, width_in=b.get("width", 6.3), caption=b.get("caption"))
             else:
                 sys.stderr.write(f"missing image: {p}\n")
+        elif k == "code":
+            d.code(b["text"])
         elif k == "pagebreak":
             d.page_break()
         else:

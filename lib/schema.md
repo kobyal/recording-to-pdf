@@ -27,6 +27,7 @@
     {"kind": "image", "file": "k_012.png", "caption": "...", "width": 6.3},
     {"kind": "callout", "text": "...", "label": "שימו לב"},
     {"kind": "quote", "text": "ציטוט", "by": "— שם"},
+    {"kind": "code", "text": "kubectl get pods\nNAME   READY"},   // left-to-right monospace box (commands, logs, config)
     {"kind": "pagebreak"}
   ]
 }

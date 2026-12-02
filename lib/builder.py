@@ -27,6 +27,7 @@ except ImportError:                      # pragma: no cover
         return None
 
 NAVY = RGBColor(0x14, 0x2C, 0x4A)
+CODE_FONT = 'Courier New'
 ACCENT = RGBColor(0xB4, 0x53, 0x09)
 GREY = RGBColor(0x55, 0x5F, 0x6B)
 LIGHT = RGBColor(0x8A, 0x93, 0x9E)
@@ -79,6 +80,23 @@ def _el(tag, **attrs):
     for k, v in attrs.items():
         e.set(qn(k), v)
     return e
+
+
+def _mostly_latin(text):
+    """True when a paragraph is mostly Latin text (an English quote, log or transcription):
+    it then reads correctly only as a left-to-right paragraph, even inside a Hebrew document."""
+    import re as _re
+    t = _re.sub(r'`[^`]*`', '', text)
+    he = len(_re.findall(r'[\u0590-\u05ff]', t))
+    la = len(_re.findall(r'[A-Za-z]', t))
+    return la > 40 and la / max(1, he + la) >= 0.85
+
+
+def _p_ltr(par):
+    """Explicit left-to-right paragraph (overrides the document's RTL default)."""
+    pPr = par._p.get_or_add_pPr()
+    if pPr.find(qn('w:bidi')) is None:
+        pPr.insert_element_before(_el('w:bidi', **{'w:val': '0'}), *_AFTER_BIDI)
 
 
 def _p_rtl(par):
@@ -165,7 +183,7 @@ class Doc:
             rPr.insert_element_before(_el('w:rtl'), *_AFTER_RTL)
 
     # ---------------------------------------------------------------- text
-    def _style_run(self, r, size, bold=False, italic=False, color=None):
+    def _style_run(self, r, size, bold=False, italic=False, color=None, ltr=False):
         r.font.size = Pt(size)
         r.font.bold = bold
         r.font.italic = italic
@@ -179,17 +197,42 @@ class Doc:
         _rpr_set(rPr, 'w:iCs', '1' if italic else '0')
         if color is not None:
             r.font.color.rgb = color
-        if self.rtl:
+        if self.rtl and not ltr:
             _r_rtl(r)
         return r
+
+    def _runs(self, par, text, size, bold=False, italic=False, color=None, ltr=False):
+        """Add text to a paragraph; `backtick` spans become shaded monospace runs."""
+        parts = text.split('`') if text.count('`') >= 2 else [text]
+        for i, part in enumerate(parts):
+            if not part:
+                continue
+            r = self._style_run(par.add_run(part), size, bold, italic, color, ltr=ltr)
+            if i % 2 == 1:
+                self._code_run(r, size)
+        return par
+
+    def _code_run(self, r, size):
+        r.font.name = CODE_FONT
+        rPr = r._r.get_or_add_rPr()
+        rPr.rFonts.set(qn('w:cs'), CODE_FONT)
+        rPr.rFonts.set(qn('w:hAnsi'), CODE_FONT)
+        r.font.size = Pt(size - 1)
+        _rpr_set(rPr, 'w:szCs', str(int((size - 1) * 2)))
+        if rPr.find(qn('w:shd')) is None:
+            rPr.insert_element_before(
+                _el('w:shd', **{'w:val': 'clear', 'w:fill': 'EEF0F3'}),
+                *_RPR_SEQ[_RPR_SEQ.index('w:shd') + 1:])
 
     def _p(self, text='', size=10.5, bold=False, color=None, space_after=6,
            space_before=0, align=None, italic=False, keep_next=False):
         par = self.d.add_paragraph()
-        if self.rtl:
+        ltr = self.rtl and _mostly_latin(text)
+        if ltr:
+            _p_ltr(par)
+        elif self.rtl:
             _p_rtl(par)
-        r = par.add_run(text)
-        self._style_run(r, size, bold, italic, color)
+        self._runs(par, text, size, bold, italic, color, ltr=ltr)
         pf = par.paragraph_format
         pf.space_after = Pt(space_after)
         pf.space_before = Pt(space_before)
@@ -243,10 +286,10 @@ class Doc:
             marker = '•  '
             if isinstance(it, tuple):
                 lead, rest = it
-                self._style_run(par.add_run(marker + lead), 10.5, bold=bold_lead)
-                self._style_run(par.add_run(rest), 10.5)
+                self._runs(par, marker + lead, 10.5, bold=bold_lead)
+                self._runs(par, rest, 10.5)
             else:
-                self._style_run(par.add_run(marker + it), 10.5)
+                self._runs(par, marker + it, 10.5)
             if keep_next:
                 _keep_next(par)
 
@@ -274,10 +317,13 @@ class Doc:
                 if ri % 2 == 1:
                     _shade(tr.cells[i], 'F2F4F7')
                 par = tr.cells[i].paragraphs[0]
-                if self.rtl:
+                ltr = self.rtl and _mostly_latin(str(val))
+                if ltr:
+                    _p_ltr(par)
+                elif self.rtl:
                     _p_rtl(par)
                 par.paragraph_format.space_after = Pt(2)
-                self._style_run(par.add_run(str(val)), 9.5)
+                self._runs(par, str(val), 9.5, ltr=ltr)
         if widths:
             for i, w in enumerate(widths):
                 # LibreOffice lays out from the grid, not the cell widths
@@ -300,7 +346,28 @@ class Doc:
             _p_rtl(par)
         if label:
             self._style_run(par.add_run(label + '  '), 10, bold=True, color=ACCENT)
-        self._style_run(par.add_run(text), 10)
+        self._runs(par, text, 10)
+        self._p('', size=6, space_after=4)
+
+    def code(self, text):
+        """A left-to-right monospace block (commands, logs, config) in a shaded box."""
+        t = self.d.add_table(rows=1, cols=1)
+        t.style = 'Table Grid'
+        c = t.rows[0].cells[0]
+        _shade(c, 'F4F5F7')
+        for i, line in enumerate(text.split('\n')):
+            par = c.paragraphs[0] if i == 0 else c.add_paragraph()
+            pPr = par._p.get_or_add_pPr()
+            pPr.insert_element_before(_el('w:bidi', **{'w:val': '0'}), *_AFTER_BIDI)
+            par.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            par.paragraph_format.space_after = Pt(0)
+            r = par.add_run(line)
+            r.font.size = Pt(8.5)
+            r.font.name = CODE_FONT
+            rPr = r._r.get_or_add_rPr()
+            rPr.rFonts.set(qn('w:cs'), CODE_FONT)
+            rPr.rFonts.set(qn('w:hAnsi'), CODE_FONT)
+            _rpr_set(rPr, 'w:szCs', '17')
         self._p('', size=6, space_after=4)
 
     def image(self, path, width_in=6.4, caption=None, keep_next=False):
