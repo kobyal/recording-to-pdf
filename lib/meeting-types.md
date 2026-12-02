@@ -48,6 +48,34 @@ Not per person and not asks: the order is the document's.
 4. Status and next step; tasks; open questions.
 A timeline matters here: keep the order of attempts.
 
+## 3b. Troubleshooting record (a debug session whose document will be used to fix the same system again)
+**Only on request**: use it when the user asks for it for that meeting (or a series guide says so). Never pick it
+by classification alone; an ordinary debug session is type 3.
+Not a summary: a reference that people **and agents** use to troubleshoot the same system later. Length follows the
+material: a one-hour session can be 25+ pages. Every explanation given is kept, in full, credited to whoever gave it.
+1. Summary: the problems, one line each with status (solved / workaround / open / hypothesis), and the main finding.
+2. System and environment: what the system is and how it is built, as explained in the session: components, flow,
+   auth chain, environments and how each differs; versions, hosts, ports, config files and keys as shown. A flow
+   diagram (the presenter's, or built from what was said, saying so).
+3. One section per problem: **Symptom** (exact error text in a code line, where and when it shows), **Repro**
+   (steps), **What was checked**, in order: each check with its screenshot, the command/config/log shown and its
+   result. Then **Finding / cause** (confirmed or hypothesis, say which), **Fix or workaround** (exact steps),
+   **Status**.
+4. Explanations: every explanation of how something works that isn't tied to one problem, with its screen.
+5. Diagnosis checklist: a numbered list to diagnose these problems next time (what to look at, the command, what a
+   good and a bad result look like), built only from what was done or said in the session.
+6. Open hypotheses, tasks, glossary.
+Rules:
+- **Pictures:** many. Include every distinct screen that shows code, config, logs, errors, consoles or portals. Keep
+  near-duplicates out, but keep every new error or setting.
+- **Captions:** each caption **transcribes** the picture's key text (error strings, setting names and values, log
+  lines), so an agent reading content.json gets it without the image.
+- **Exact text:** strings, paths, commands and versions go in code format, never paraphrased; mark uncertain ones as
+  such.
+- **Secrets:** crop out or leave out any secret, token, client secret, password, cookie or personal data. A hostname
+  or setting name is fine.
+- **Order:** follow the session, so the checks read as a timeline.
+
 ## 4. Decision / design meeting (kickoff, architecture, process design)
 1. Summary: the decisions first, then what is still open.
 2. Context and goal.
