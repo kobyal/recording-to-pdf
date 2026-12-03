@@ -93,7 +93,7 @@ judgement starts.
 | Zoom | Needs `--cookies-from-browser chrome`. Without it `yt-dlp` reports "no video formats found", which looks like a format problem and is actually auth |
 | AWS Summit / Corrivium | Resolves the event site to its CMS config and then to the MediaConvert HLS manifest. The video masters carry video-only renditions plus a separate audio group, so both are muxed explicitly |
 | Direct HLS / local file | Passed straight through |
-| Live Zoom meeting (macOS) | Record it yourself: OBS captures the Zoom app's audio, `lib/zoom_wincap.sh` grabs the Zoom window every 3 s (works while covered), and `lib/zoom_speakers.py` reads the green active-speaker tile with macOS Vision to build a speaker timeline. See `SKILL.md` |
+| Live Zoom meeting (macOS) | Record it yourself: `lib/zoom_record.sh` records the Zoom app's audio (the others) and your mic on separate tracks and alarms within a minute if the Zoom track goes silent; `lib/zoom_wincap.sh` grabs the Zoom window every 3 s (works while covered), and `lib/zoom_speakers.py` reads the green active-speaker tile with macOS Vision to build a speaker timeline. See `SKILL.md` |
 | Screen recording of a Zoom meeting (any OS) | `lib/zoom_speakers.py video <rec.mp4> ...` reads the active speaker's name label every second (green-bordered tile, or the big tile in speaker view) with macOS Vision or Windows' built-in OCR (`lib/ocr_tiles.ps1`) |
 
 `bin/r2r list <event-url>` enumerates every session on a Corrivium event site,

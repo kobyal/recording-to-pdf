@@ -3,7 +3,9 @@
 # and right after a failed capture. Window changes and failures go to $R/wincap.log, never /dev/null.
 S=$1; R=$2; i=0; wid=""; alive=1; miss=0; mkdir -p $R/win
 log() { print "$(date +%T) $*" >> $R/wincap.log }
-while pgrep -q CptHost || (( alive )); do
+# in a meeting: Zoom's meeting processes (CptHost, aomhost; neither runs while Zoom sits idle) or a meeting window
+inmeeting() { pgrep -q -x CptHost || pgrep -q -x aomhost }
+while inmeeting || (( alive )); do
   if (( i % 20 == 0 )) || [[ -z $wid || $wid == 0 ]]; then
     out=$(swift ${0:A:h}/zoom_window.swift 2>>$R/wincap.log); n=$(print -r -- $out | awk '/^BEST/{print $2}')
     # two misses in a row (~1 min apart) before calling it over: one odd window list must not end the recording
@@ -18,5 +20,5 @@ while pgrep -q CptHost || (( alive )); do
   i=$((i+1)); sleep 3
 done
 log "meeting ended"
-# no-OBS recordings (zoom_record.sh fallback) stop their audio recorders here
+# zoom_record.sh's recorders (Zoom track + mic, and OBS with --obs) stop here
 [[ -s $R/pids ]] && zsh ${0:A:h}/zoom_record.sh stop $R >> $R/wincap.log 2>&1
