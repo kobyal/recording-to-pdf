@@ -83,13 +83,15 @@ def _el(tag, **attrs):
 
 
 def _mostly_latin(text):
-    """True when a paragraph is mostly Latin text (an English quote, log or transcription):
-    it then reads correctly only as a left-to-right paragraph, even inside a Hebrew document."""
+    """True when a paragraph's letters are at least 85% Latin (an English line, quote, log or
+    transcription), of any length: it then reads correctly only as a left-to-right paragraph,
+    even inside a Hebrew document. Otherwise the final punctuation of a short English line
+    lands on the wrong side. `backtick` spans are ignored; text with no letters is not Latin."""
     import re as _re
     t = _re.sub(r'`[^`]*`', '', text)
     he = len(_re.findall(r'[\u0590-\u05ff]', t))
     la = len(_re.findall(r'[A-Za-z]', t))
-    return la > 40 and la / max(1, he + la) >= 0.85
+    return la > 0 and la / (he + la) >= 0.85
 
 
 def _p_ltr(par):
@@ -224,14 +226,22 @@ class Doc:
                 _el('w:shd', **{'w:val': 'clear', 'w:fill': 'EEF0F3'}),
                 *_RPR_SEQ[_RPR_SEQ.index('w:shd') + 1:])
 
+    def _dir(self, par, text):
+        """Set the paragraph direction from its text; returns True when it is LTR
+        (the caller then leaves w:rtl off the runs)."""
+        if not self.rtl:
+            return False
+        ltr = _mostly_latin(text)
+        if ltr:
+            _p_ltr(par)
+        else:
+            _p_rtl(par)
+        return ltr
+
     def _p(self, text='', size=10.5, bold=False, color=None, space_after=6,
            space_before=0, align=None, italic=False, keep_next=False):
         par = self.d.add_paragraph()
-        ltr = self.rtl and _mostly_latin(text)
-        if ltr:
-            _p_ltr(par)
-        elif self.rtl:
-            _p_rtl(par)
+        ltr = self._dir(par, text)
         self._runs(par, text, size, bold, italic, color, ltr=ltr)
         pf = par.paragraph_format
         pf.space_after = Pt(space_after)
@@ -279,17 +289,18 @@ class Doc:
     def bullets(self, items, bold_lead=True, keep_next=False):
         for it in items:
             par = self.d.add_paragraph()
-            if self.rtl:
-                _p_rtl(par)
+            # lead and rest are one paragraph: decide the direction on both together
+            whole = ''.join(it) if isinstance(it, tuple) else it
+            ltr = self._dir(par, whole)
             pf = par.paragraph_format
             pf.space_after = Pt(4)
             marker = '•  '
             if isinstance(it, tuple):
                 lead, rest = it
-                self._runs(par, marker + lead, 10.5, bold=bold_lead)
-                self._runs(par, rest, 10.5)
+                self._runs(par, marker + lead, 10.5, bold=bold_lead, ltr=ltr)
+                self._runs(par, rest, 10.5, ltr=ltr)
             else:
-                self._runs(par, marker + it, 10.5)
+                self._runs(par, marker + it, 10.5, ltr=ltr)
             if keep_next:
                 _keep_next(par)
 
@@ -306,10 +317,9 @@ class Doc:
         for i, h in enumerate(headers):
             _shade(hdr.cells[i], '142C4A')
             par = hdr.cells[i].paragraphs[0]
-            if self.rtl:
-                _p_rtl(par)
+            ltr = self._dir(par, str(h))
             self._style_run(par.add_run(h), 9.5, bold=True,
-                            color=RGBColor(0xFF, 0xFF, 0xFF))
+                            color=RGBColor(0xFF, 0xFF, 0xFF), ltr=ltr)
         for ri, row in enumerate(rows):
             tr = t.add_row()
             _row_cant_split(tr)
@@ -317,11 +327,7 @@ class Doc:
                 if ri % 2 == 1:
                     _shade(tr.cells[i], 'F2F4F7')
                 par = tr.cells[i].paragraphs[0]
-                ltr = self.rtl and _mostly_latin(str(val))
-                if ltr:
-                    _p_ltr(par)
-                elif self.rtl:
-                    _p_rtl(par)
+                ltr = self._dir(par, str(val))
                 par.paragraph_format.space_after = Pt(2)
                 self._runs(par, str(val), 9.5, ltr=ltr)
         if widths:
@@ -342,11 +348,11 @@ class Doc:
         c = t.rows[0].cells[0]
         _shade(c, 'FBF3EA')
         par = c.paragraphs[0]
-        if self.rtl:
-            _p_rtl(par)
+        # label and text share one paragraph: decide the direction on both together
+        ltr = self._dir(par, (label + '  ' if label else '') + text)
         if label:
-            self._style_run(par.add_run(label + '  '), 10, bold=True, color=ACCENT)
-        self._runs(par, text, 10)
+            self._style_run(par.add_run(label + '  '), 10, bold=True, color=ACCENT, ltr=ltr)
+        self._runs(par, text, 10, ltr=ltr)
         self._p('', size=6, space_after=4)
 
     def code(self, text):
