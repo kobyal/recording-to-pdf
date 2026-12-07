@@ -12,6 +12,8 @@ is the only artefact and nobody is going to watch it twice.
 
 *Three pages from the [example output](examples/dem304/DEM304_Agents_at_Scale_HE.pdf) — a 25-minute AWS Summit session rendered as a 14-page Hebrew review.*
 
+*The same session [in English](examples/dem304/DEM304_Agents_at_Scale_EN.pdf), rendered from [content.en.json](examples/dem304/content.en.json).*
+
 ## What it does
 
 | Stage | What happens |
