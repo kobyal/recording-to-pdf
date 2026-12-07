@@ -74,7 +74,11 @@ speed. Override with `R2R_MODEL=<hf repo>`.
 
 ## Quickstart
 
+Run `bin/r2r doctor` first: it lists what is missing, with the install line for
+your platform, before a long job fails halfway.
+
 ```bash
+bin/r2r doctor
 bin/r2r fetch  "https://www.youtube.com/watch?v=..." work/
 bin/r2r asr    work/ --lang he
 bin/r2r slides work/

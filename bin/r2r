@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """r2r — recording to review pack.
 
+  r2r doctor                       # what is missing on this machine (exit 1 if a required item is)
   r2r fetch  <url|file> <work>     [--client ID] [--kind K]
   r2r list   <event-url>           # every session on a Corrivium/AWS event site
   r2r asr    <work> [--lang he]
@@ -44,6 +45,8 @@ def main():
     r.add_argument("--content", required=True); r.add_argument("--name", default="review")
     r.add_argument("--timestamps", action="store_true"); r.add_argument("--index")
 
+    sub.add_parser("doctor")
+
     c = sub.add_parser("check"); c.add_argument("content")
 
     al = sub.add_parser("all"); al.add_argument("src"); al.add_argument("work")
@@ -55,7 +58,10 @@ def main():
     if work:
         os.makedirs(work, exist_ok=True)
 
-    if o.cmd == "list":
+    if o.cmd == "doctor":
+        # run in the pipeline's interpreter (the venv if there is one), so it sees the packages jobs will use
+        sys.exit(subprocess.run([PY_ENV, os.path.join(LIB, "doctor.py")]).returncode)
+    elif o.cmd == "list":
         run("fetch.py", o.src, "/tmp/_r2r", "--list", *( ["--client", o.client] if o.client else []))
     elif o.cmd == "fetch":
         run("fetch.py", o.src, work, *(["--client", o.client] if o.client else []),
