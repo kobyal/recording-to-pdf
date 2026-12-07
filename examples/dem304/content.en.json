@@ -1,0 +1,557 @@
+{
+ "lang": "en",
+ "rtl": false,
+ "title": "Agents at Scale on Bedrock AgentCore",
+ "subtitle": "Summary of session DEM304 — AWS Summit Tel Aviv 2026",
+ "meta": [
+  "Meidan Nasi and Snir Cohen, Solutions Architects, AWS",
+  "September 10, 2026  |  Duration: 25 minutes  |  Produced from the session recording",
+  "Summary by Koby Almog"
+ ],
+ "blocks": [
+  {
+   "kind": "h1",
+   "text": "About this document"
+  },
+  {
+   "kind": "body",
+   "text": "This document summarizes session DEM304 from AWS Summit Tel Aviv 2026, based on the full recording published on the Summit site. It was built from an automatic transcript of the recording and from slides extracted from the video itself, so you can go back over the content without watching the twenty-five minutes again. The timestamps in the body point to the exact spot in the recording.",
+   "keep_next": false
+  },
+  {
+   "kind": "h3",
+   "text": "How to read this"
+  },
+  {
+   "kind": "bullets",
+   "items": [
+    [
+     "Chapter 1 — Executive summary: ",
+     "Five minutes of reading. What was presented, and what is relevant to a financial organization."
+    ],
+    [
+     "Chapters 2–4 — Background: ",
+     "The challenges of agents in production, the world of fraud, and orchestration patterns."
+    ],
+    [
+     "Chapters 5–7 — The demo: ",
+     "The architecture, the two investigations that ran on stage, and the code behind them."
+    ],
+    [
+     "Chapter 8 — Takeaways: ",
+     "Conclusions and points to follow up."
+    ]
+   ],
+   "bold_lead": true
+  },
+  {
+   "kind": "callout",
+   "text": "This document was produced from an automatic transcript (Whisper large-v3-turbo) of the recording. The transcript is accurate in the technical passages, but foreign-language names and terms may appear garbled, and it was corrected manually against the slides. Quotes were verified against the recording at the timestamp given. Numbers that appear on the slides are identified as such.",
+   "label": "Source note"
+  },
+  {
+   "kind": "pagebreak"
+  },
+  {
+   "kind": "h1",
+   "text": "1. Executive summary"
+  },
+  {
+   "kind": "body",
+   "text": "Snir Cohen and Meidan Nasi, two Solutions Architects from AWS, took one business process — credit card fraud investigation — and showed what happens when a multi-agent system is put into it. The session was not about whether agents work, but about how to run them at scale without losing control: performance, security, and governance.",
+   "keep_next": false
+  },
+  {
+   "kind": "bullets",
+   "items": [
+    [
+     "The problem is not the model, but the human bottleneck. ",
+     "A classic ML model flags suspicious transactions in under 100 milliseconds, and what gets stuck is the human investigator who has to decide. Snir: \"In the end the bottleneck just moves from one side to the other\" [4:58]."
+    ],
+    [
+     "The solution presented is an addition, not a replacement. ",
+     "The classic model stays in place; the agentic component comes in only at the escalate point, adds context, and returns a reasoned decision."
+    ],
+    [
+     "The pattern: Agents as tools. ",
+     "An orchestrator with a strong model breaks down the case, and each specialist gets its own system prompt, tools and context. The specialists are exposed as MCP tools through AgentCore Gateway."
+    ],
+    [
+     "The separation is what caught the fraud. ",
+     "In the investigation that ran on stage, two specialists returned \"clean\" — and the specialist that held the organizational policies was the one that identified a series of transactions just under the reporting threshold and reversed the decision."
+    ],
+    [
+     "The infrastructure is managed. ",
+     "The same code runs locally, on EKS, or on AgentCore Runtime — the difference is one decorator and two commands. Meidan: \"Let AWS run your agents\" [18:27]."
+    ]
+   ],
+   "bold_lead": true
+  },
+  {
+   "kind": "h3",
+   "text": "Relevance to a bank"
+  },
+  {
+   "kind": "body",
+   "text": "The scenario presented is distinctly a banking one: flagged transactions, organizational policy inside a Knowledge Base, a human investigator as a costly resource, and a requirement for a documented rationale for every decision. The three ingredients that make this applicable in a regulated organization — limited permissions for each agent, a full audit trail, and documentation of the rationale — were presented as part of the infrastructure rather than an add-on.",
+   "keep_next": false
+  },
+  {
+   "kind": "pagebreak"
+  },
+  {
+   "kind": "h1",
+   "text": "2. Why agents in production are hard"
+  },
+  {
+   "kind": "body",
+   "text": "Snir opened with three families of challenges. Some are familiar from the classic world, and some are entirely new.",
+   "keep_next": false
+  },
+  {
+   "kind": "image",
+   "file": "k_005.jpg",
+   "caption": "The challenges as presented: performance, scale, security and governance — and above them, running agents in production",
+   "width": 6.1
+  },
+  {
+   "kind": "h3",
+   "text": "Non-determinism"
+  },
+  {
+   "kind": "body",
+   "text": "\"Non-determinism is something that is built into agentic systems and into AI in general, and we embrace it. That is, it's a positive thing, but it brings challenges with it\" [1:21]. The practical implication: \"Two identical requests, one after the other, can proceed in a completely different way — in terms of the action path, in terms of the reasoning, in terms of the tools it chooses to use\" [1:32]. At scale this directly affects capacity planning, because it is hard to know how much compute the next session will consume.",
+   "keep_next": false
+  },
+  {
+   "kind": "h3",
+   "text": "Performance"
+  },
+  {
+   "kind": "body",
+   "text": "Particularly long reasoning, or a new tool made available to the agent, changes the latency of the whole system [1:55]. This is not a malfunction — it is the normal behavior of a system that decides for itself how much to work.",
+   "keep_next": false
+  },
+  {
+   "kind": "h3",
+   "text": "Security and governance"
+  },
+  {
+   "kind": "body",
+   "text": "Here things come in that did not exist before: prompt injection, and above all the question of identity. \"Suddenly we introduce an agent and give it to act on behalf of a user — that has very large implications in terms of identity\" [2:15]. And on the governance side: \"We really want to know which action path that agent chose, why it did it, when, which tools it used\" [2:24]. In addition, the need for isolated runtime environments to prevent information leaking between sessions [2:30].",
+   "keep_next": false
+  },
+  {
+   "kind": "pagebreak"
+  },
+  {
+   "kind": "h1",
+   "text": "3. The problem world: fraud investigation"
+  },
+  {
+   "kind": "image",
+   "file": "k_012.jpg",
+   "caption": "The picture presented on stage — scale, risk, and level of certainty",
+   "width": 6.1
+  },
+  {
+   "kind": "body",
+   "text": "The numbers on the slide: tens of thousands of transactions per second, a fraud score in under 50 milliseconds, and on the risk side — billions of dollars lost to fraud in 2025, and an increase of over 2000% in fraud events over three years. And the figure that explains everything: most alerts are false positives.",
+   "keep_next": false
+  },
+  {
+   "kind": "body",
+   "text": "The existing process is simple: a transaction object enters a classic ML model, gets a score, and according to an absolute threshold — approval, rejection, or referral to a human investigator [4:35]. As volume grows, the human investigator becomes the narrow resource.",
+   "keep_next": false
+  },
+  {
+   "kind": "image",
+   "file": "k_017.jpg",
+   "caption": "The classic process: a transaction, an ML scorer in under 100 milliseconds, a decision",
+   "width": 6.1
+  },
+  {
+   "kind": "body",
+   "text": "The proposal did not touch the model. It added a step: instead of the investigator receiving a raw case, an agentic agent breaks the request down into sub-tasks, adds context — what is happening in the system right now, what the organizational policy says — and returns a reasoned conclusion [5:31].",
+   "keep_next": false
+  },
+  {
+   "kind": "image",
+   "file": "k_018.jpg",
+   "caption": "The agentic addition: contextual depth, adaptive investigation, external enrichment, cross-entity inference, and explainability",
+   "width": 6.1
+  },
+  {
+   "kind": "pagebreak"
+  },
+  {
+   "kind": "h1",
+   "text": "4. Orchestration patterns"
+  },
+  {
+   "kind": "image",
+   "file": "k_021.jpg",
+   "caption": "The four patterns presented; the yellow frame marks the one chosen for the demo",
+   "width": 6.1
+  },
+  {
+   "kind": "body",
+   "text": "Snir presented four patterns and recommended reading about them before choosing: \"Each one answers a different problem\" [6:35]. For the demo, Agents as tools was chosen.",
+   "keep_next": false
+  },
+  {
+   "kind": "table",
+   "headers": [
+    "Pattern",
+    "Who determines the execution path",
+    "When it fits"
+   ],
+   "rows": [
+    [
+     "Agents as tools",
+     "A central orchestrator that calls specialists like functions",
+     "Clear division of responsibility, simple auditing"
+    ],
+    [
+     "Swarm",
+     "The agents themselves, with handoff of control and shared context",
+     "An open-ended task that requires collaboration"
+    ],
+    [
+     "Graph",
+     "A deterministic graph that the developer defined in advance",
+     "A structured process with conditions"
+    ],
+    [
+     "Workflow",
+     "Dependencies between tasks, running in parallel",
+     "A long, recurring process with stages"
+    ]
+   ],
+   "widths": [
+    1.5,
+    2.6,
+    2.2
+   ]
+  },
+  {
+   "kind": "body",
+   "text": "The reasoning for the choice: \"The orchestrator can have a stronger model\", which breaks the case down into sub-tasks and gives each sub-agent specific context, a specific system prompt, and specific tools [6:57]. And Meidan added later: \"The orchestrator agent is my smart router\" [13:28], and \"Its tools in this pattern specifically — they are also agents\" [13:44].",
+   "keep_next": false
+  },
+  {
+   "kind": "pagebreak"
+  },
+  {
+   "kind": "h1",
+   "text": "5. AgentCore — the components in use"
+  },
+  {
+   "kind": "image",
+   "file": "k_008.jpg",
+   "caption": "Amazon Bedrock AgentCore: each component answers one of the challenges from chapter 2",
+   "width": 6.1
+  },
+  {
+   "kind": "table",
+   "headers": [
+    "Component",
+    "What it provides",
+    "How it was used in the demo"
+   ],
+   "rows": [
+    [
+     "Runtime",
+     "A managed, serverless and scalable environment for running the logic; agnostic to framework and protocol",
+     "Ran the orchestrator and all the specialists"
+    ],
+    [
+     "Gateway",
+     "A unified access point to tools, third-party services and other agents, over the MCP protocol",
+     "Exposed every sub-agent as an MCP tool to the orchestrator"
+    ],
+    [
+     "Code Interpreter",
+     "Running code that the agent wrote, in a clean environment on every run",
+     "The statistical specialist ran a standard deviation calculation"
+    ],
+    [
+     "Browser",
+     "A browser in an isolated environment",
+     "Checking the merchant's website, including TLS validity"
+    ],
+    [
+     "Observability",
+     "Automatic telemetry to CloudWatch",
+     "Session, call and error metrics"
+    ]
+   ],
+   "widths": [
+    1.3,
+    3.0,
+    2.0
+   ]
+  },
+  {
+   "kind": "callout",
+   "text": "Identity and Policy were mentioned as significant components but were not demonstrated for lack of time, and were referred to other sessions at the Summit [4:01]. In a financial organization, these are precisely the components that justify a separate review.",
+   "label": "Worth noting"
+  },
+  {
+   "kind": "pagebreak"
+  },
+  {
+   "kind": "h1",
+   "text": "6. The demo architecture"
+  },
+  {
+   "kind": "body",
+   "text": "The flow as presented [7:19]: flagged transactions enter an SQS queue. A Lambda function pulls from the queue and invokes the orchestrator, which runs on AgentCore Runtime. The orchestrator decides which specialists the case needs, and calls them through AgentCore Gateway — \"Note, these are agents in their own right, but they are exposed as tools to our orchestrator, through the same MCP protocol\" [8:15].",
+   "keep_next": false
+  },
+  {
+   "kind": "h3",
+   "text": "The specialists"
+  },
+  {
+   "kind": "bullets",
+   "items": [
+    [
+     "Policy Agent — ",
+     "Access to a Knowledge Base with the organizational policy; returns a match against a specific constitution."
+    ],
+    [
+     "Pattern Analysis Agent — ",
+     "Pulls the last 90 transactions, writes code and runs it in the Code Interpreter."
+    ],
+    [
+     "Buyer Verification Agent — ",
+     "Calls an internal due diligence service, and checks the merchant's website in the browser."
+    ],
+    [
+     "Decision Agent — ",
+     "Receives the orchestrator's summary and makes the decision."
+    ]
+   ],
+   "bold_lead": true
+  },
+  {
+   "kind": "body",
+   "text": "The framework in the demo is Strands, \"but it could be LangGraph or ADK\" [7:42]. In practice two specialists were written in two different frameworks on purpose, to show that the Runtime is indifferent to the choice.",
+   "keep_next": false
+  },
+  {
+   "kind": "pagebreak"
+  },
+  {
+   "kind": "h1",
+   "text": "7. The demo: two investigations"
+  },
+  {
+   "kind": "image",
+   "file": "k_028.jpg",
+   "caption": "The interface before a run: the queue of flagged transactions on the left, the agents in the center, and the rationale on the right",
+   "width": 6.1
+  },
+  {
+   "kind": "h3",
+   "text": "First investigation — referral to a human investigator"
+  },
+  {
+   "kind": "body",
+   "text": "The orchestrator received a transaction of ₪960 at a wholesale merchant, from a long-standing customer. It did planning, broke it down into sub-problems, and activated the three specialists in parallel. Pattern Analysis pulled 90 transactions, generated code that computes a standard deviation, and returned that there is no anomaly. Buyer Verification came back clean. The Policy Agent turned to the Knowledge Base, compared against the policies, and identified a violation: a series of transactions each of which is below the reporting threshold, in a dense time window. The Decision Agent saw that one of the specialists had returned a finding, and decided: referral to a human investigator.",
+   "keep_next": false
+  },
+  {
+   "kind": "image",
+   "file": "k_031.jpg",
+   "caption": "The screen at the end of the investigation: on the right the rationale of the pattern specialist, and on the left the decision — ESCALATE",
+   "width": 6.1
+  },
+  {
+   "kind": "callout",
+   "text": "This is the interesting moment in the session. Two specialists said \"no finding\", and the specialist with the regulatory knowledge reversed the result. The separation between the specialists is not architectural elegance — it is what allowed this finding to surface.",
+   "label": "The conclusion"
+  },
+  {
+   "kind": "h3",
+   "text": "Second investigation — rejection"
+  },
+  {
+   "kind": "body",
+   "text": "In the second case all three specialists returned a problematic finding, and the most prominent was that of Buyer Verification: \"The buyer made a purchase 41 minutes ago in Tel Aviv, and the current purchase is from Bucharest. How did he get from Tel Aviv to Bucharest in 41 minutes?\" [14:34]. The Decision Agent returned a rejection. Meidan summed up the principle: \"We are doing Context Enrichment — we added context and identified broader problems\" [14:46].",
+   "keep_next": false
+  },
+  {
+   "kind": "pagebreak"
+  },
+  {
+   "kind": "h1",
+   "text": "8. Behind the scenes: the code and infrastructure"
+  },
+  {
+   "kind": "image",
+   "file": "k_035.jpg",
+   "caption": "The buyer verification specialist: Strands, a due diligence tool, and checking the merchant's website in the browser",
+   "width": 6.1
+  },
+  {
+   "kind": "body",
+   "text": "The first import line is the whole story: the code is ordinary Python code with tools marked by a decorator, and the move to AgentCore is a wrapper around the entry point followed by two commands: configure and launch [17:16]. \"The same code can run today on EKS in a container or locally — the only difference is the decorator\" [17:46].",
+   "keep_next": false
+  },
+  {
+   "kind": "image",
+   "file": "k_038.jpg",
+   "caption": "The pattern analysis specialist is written in LangChain — on purpose, to show that the Runtime is agnostic",
+   "width": 6.1
+  },
+  {
+   "kind": "body",
+   "text": "The two specialists run on different models: the buyer verification specialist on Claude Opus, and the pattern specialist on Claude Sonnet with Code Interpreter. This is a conscious cost decision — a strong model for judgment, a fast model for analyzing numbers.",
+   "keep_next": false
+  },
+  {
+   "kind": "image",
+   "file": "k_041.jpg",
+   "caption": "Running the agents on AgentCore Runtime from the console",
+   "width": 6.1
+  },
+  {
+   "kind": "body",
+   "text": "In the Gateway, targets were created, each one pointing to the invoke URL of a specialist on the Runtime. From the orchestrator's point of view this is regular MCP: \"I connected with an MCP client the way I would connect to any remote MCP\" [19:37]. What this gives in practice: existing APIs in the organization can also be exposed as tools through the same door [19:29], and an authentication layer can be added before entry to the agent, along with control over what it is allowed to access [21:00].",
+   "keep_next": false
+  },
+  {
+   "kind": "image",
+   "file": "k_043.jpg",
+   "caption": "The telemetry flows automatically into CloudWatch: sessions, calls and errors",
+   "width": 6.1
+  },
+  {
+   "kind": "body",
+   "text": "\"I don't need to worry about scale. AgentCore Runtime takes care of that scale\" [22:52].",
+   "keep_next": false
+  },
+  {
+   "kind": "h1",
+   "text": "9. Takeaways"
+  },
+  {
+   "kind": "bullets",
+   "items": [
+    [
+     "Multi-agent is a division of responsibility, not just another agent. ",
+     "Orchestrator, specialists, policy and decision — separate entities, each with its own context, tools and permissions."
+    ],
+    [
+     "The cheap specialist with the right knowledge wins. ",
+     "It was not the biggest model that caught the fraud, but the one that held the organizational policy."
+    ],
+    [
+     "Gateway is one door with a guard. ",
+     "Every call to a tool passes through permissions and an audit trail, rather than through trust between components."
+    ],
+    [
+     "You can skip specialists. ",
+     "If the classic score did not point at the buyer, the orchestrator does not activate the verification specialist. Meidan: \"We saved time, we saved tokens, we saved latency\" [16:04]."
+    ],
+    [
+     "The pattern is replaceable. ",
+     "\"If I change something in the policy agent, it won't necessarily substantially affect the whole architecture\" [15:31]."
+    ]
+   ],
+   "bold_lead": true
+  },
+  {
+   "kind": "h3",
+   "text": "Points to follow up"
+  },
+  {
+   "kind": "table",
+   "headers": [
+    "Topic",
+    "Why it matters",
+    "Timestamps"
+   ],
+   "rows": [
+    [
+     "Identity and Policy in AgentCore",
+     "Not demonstrated in the session; the components that decide feasibility in a regulated organization",
+     "4:01, 21:00"
+    ],
+    [
+     "Choosing a model for each specialist",
+     "Direct impact on cost and on latency",
+     "16:59"
+    ],
+    [
+     "Observability and evaluations",
+     "How to know the agent chose correctly, without an error in the log",
+     "22:17"
+    ],
+    [
+     "Selective activation of specialists",
+     "The real savings are there",
+     "15:43"
+    ]
+   ],
+   "widths": [
+    2.1,
+    2.9,
+    1.3
+   ]
+  },
+  {
+   "kind": "h1",
+   "text": "10. Glossary"
+  },
+  {
+   "kind": "table",
+   "headers": [
+    "Term",
+    "Meaning"
+   ],
+   "rows": [
+    [
+     "Agents as tools",
+     "A pattern in which specialist agents are exposed to the orchestrator as if they were tools"
+    ],
+    [
+     "MCP",
+     "A uniform protocol for connecting a model to tools and external services"
+    ],
+    [
+     "AgentCore Runtime",
+     "A managed runtime environment for agents, with isolation between sessions"
+    ],
+    [
+     "AgentCore Gateway",
+     "A unified access point that exposes tools and agents over the MCP protocol"
+    ],
+    [
+     "Strands",
+     "An open-source SDK for building agents, originally written at AWS"
+    ],
+    [
+     "Knowledge Base",
+     "A document store for semantic retrieval, here organizational policy"
+    ],
+    [
+     "Structuring",
+     "Splitting an amount into smaller transactions to get around a reporting threshold"
+    ]
+   ],
+   "widths": [
+    1.8,
+    4.4
+   ]
+  },
+  {
+   "kind": "image",
+   "file": "k_056.jpg",
+   "caption": "End of the session",
+   "width": 6.1
+  }
+ ]
+}
