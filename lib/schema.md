@@ -41,6 +41,9 @@ Rules that keep the document good:
 - Put every slide of a supplied deck in as an image next to its section — never
   replace slides with re-typed text.
 - Bold lead on bullets carries the claim, the rest carries the evidence.
+- Links: write `{{label|https://url}}` in `body`, `bullets`, `table` cells and `callout` text; render makes `label` a
+  clickable hyperlink (e.g. `{{1:06:36|https://youtu.be/ID?t=3996}}` for a time stamp that opens the video there).
+  Only `http(s)` URLs; `quote` `by` is not parsed.
 - Open with: about + disclaimer, then executive summary, then detail, then actions.
 - With `meeting`, render adds the context banner on top and "Decisions" +
   "Assignments by owner" at the end, and writes `out/record.json` / `record.md`

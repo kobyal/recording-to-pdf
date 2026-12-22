@@ -1,4 +1,5 @@
 """Shared DOCX/PPTX rendering helpers with correct RTL and pagination."""
+import re
 from docx import Document
 from docx.shared import Pt, Inches, RGBColor, Emu as DEmu
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -201,8 +202,23 @@ class Doc:
             _r_rtl(r)
         return r
 
+    # {{label|https://url}} -> clickable hyperlink (e.g. YouTube time stamps)
+    _LINK = re.compile(r'\{\{(.+?)\|(https?://[^}\s]+)\}\}')
+
     def _runs(self, par, text, size, bold=False, italic=False, color=None, ltr=False):
-        """Add text to a paragraph; `backtick` spans become shaded monospace runs."""
+        """Add text to a paragraph; `backtick` spans become shaded monospace runs
+        and {{label|https://url}} becomes a clickable hyperlink."""
+        pos = 0
+        for m in self._LINK.finditer(text):
+            if m.start() > pos:
+                self._text_runs(par, text[pos:m.start()], size, bold, italic, color, ltr)
+            self._link_run(par, m.group(1), m.group(2), size, bold, italic)
+            pos = m.end()
+        if pos < len(text):
+            self._text_runs(par, text[pos:], size, bold, italic, color, ltr)
+        return par
+
+    def _text_runs(self, par, text, size, bold, italic, color, ltr):
         parts = text.split('`') if text.count('`') >= 2 else [text]
         for i, part in enumerate(parts):
             if not part:
@@ -210,7 +226,21 @@ class Doc:
             r = self._style_run(par.add_run(part), size, bold, italic, color, ltr=ltr)
             if i % 2 == 1:
                 self._code_run(r, size)
-        return par
+
+    def _link_run(self, par, label, url, size, bold, italic):
+        from docx.text.run import Run
+        from docx.opc.constants import RELATIONSHIP_TYPE as RT
+        rid = par.part.relate_to(url, RT.HYPERLINK, is_external=True)
+        h = _el('w:hyperlink')
+        h.set(qn('r:id'), rid)
+        r_el = _el('w:r')
+        h.append(r_el)
+        par._p.append(h)
+        run = Run(r_el, par)
+        run.text = label
+        self._style_run(run, size, bold, italic, RGBColor(0x1D, 0x4E, 0xD8), ltr=True)
+        run.font.underline = True
+        return run
 
     def _code_run(self, r, size):
         r.font.name = CODE_FONT
